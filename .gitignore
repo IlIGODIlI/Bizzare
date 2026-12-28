@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+*.ttf
+.venv/
+.ruff_cache/

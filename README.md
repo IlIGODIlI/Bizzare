@@ -70,7 +70,7 @@ Mapping ID (public label) ─┘                                           │
 
 ```bash
 # 1. Clone or download this repository
-git clone https://github.com/yourusername/Bizzare.git
+git clone https://github.com/IlIGODIlI/Bizzare.git
 cd Bizzare
 
 # 2. (Optional) Install the dependency ahead of time
@@ -140,6 +140,8 @@ Bizzare has two tabs: **Generate** and **Decipher**.
 
 4. **Paste the cipher text** (the garbled symbols) into the input area
 
+   > Copying text out of a document that uses the font gives you the **original letters**, not symbols. Use this tab when you only have the symbols, for example typed from a screenshot. Real punctuation such as `.` or `?` is also in the symbol set, so it comes back as a letter.
+
 5. **Click 🔓 Decipher Text**
    - The plaintext appears in the green output area below
 
@@ -172,8 +174,7 @@ Bizzare has two tabs: **Generate** and **Decipher**.
 ## 🏗️ Architecture
 
 ```
-SecretFont.py (single file, ~1400 lines)
-├── Dependency Check          Auto-installs fonttools if missing
+engine.py                     No user interface code
 ├── System Font Detection     Scans Windows/macOS/Linux font dirs
 ├── Cryptographic Engine
 │   ├── derive_master_key()   scrypt KDF (PIN + salt → 256-bit key)
@@ -184,16 +185,17 @@ SecretFont.py (single file, ~1400 lines)
 ├── Font Engine
 │   ├── remap_font()          Rewrites cmap tables in the TTF
 │   └── verify_generated_font()  Post-save verification
-└── UI (tkinter)
-    ├── Generate Tab           PIN → Mapping → TTF creation
-    └── Decipher Tab           Symbol text → Plaintext conversion
+SecretFont.py                 Tkinter app
+├── Dependency Check          Offers to install fonttools if missing
+├── Generate Tab              PIN → Mapping → TTF creation
+└── Decipher Tab              Symbol text → Plaintext conversion
 ```
 
 ### Key Design Decisions
 
 | Decision | Rationale |
 |----------|-----------|
-| **Single-file** | Zero-friction distribution — just share one `.py` file |
+| **Engine separate from UI** | The mapping and font code can be tested without a window |
 | **scrypt KDF** | Memory-hard key derivation resistant to brute-force |
 | **HMAC-SHA256 PRF** | Deterministic, cryptographically strong randomness |
 | **Fisher-Yates shuffle** | Guaranteed unbiased permutation |
@@ -215,6 +217,8 @@ SecretFont.py (single file, ~1400 lines)
 - ❌ A copy of the plaintext exists in the document's raw bytes
 - ❌ Anyone with the font file can reverse-engineer the mapping
 - ❌ Not a replacement for PGP, Signal, or proper E2E encryption
+- ❌ Not safe against pattern analysis: every letter always maps to the same symbol, so common letters stand out in longer text
+- ❌ An 8-digit PIN has only 100 million possibilities. scrypt slows guessing down but doesn't prevent it
 
 > **Use case:** Casual visual privacy — making text unreadable at a glance, not protecting it from a determined adversary.
 
@@ -250,8 +254,10 @@ Both uppercase and lowercase letters map to the **same** visual glyph (i.e., `A`
 ## 📁 Project Structure
 
 ```
-SecretFont_V0_1/
-├── SecretFont.py        # The entire application (single file)
+Bizzare/
+├── SecretFont.py        # Desktop app
+├── engine.py            # Mapping and font code
+├── tests/               # pytest suite
 ├── README.md            # This documentation
 └── assets/
     ├── generate_tab.jpg    # Generate tab screenshot
@@ -266,7 +272,7 @@ SecretFont_V0_1/
 If you want to use the cryptographic engine programmatically:
 
 ```python
-from SecretFont import (
+from engine import (
     new_salt,
     derive_master_key,
     generate_mapping,
@@ -304,9 +310,20 @@ plain = "".join(rev.get(ch, ch) for ch in cipher)
 
 ---
 
+## 🧪 Tests
+
+```bash
+pip install fonttools pytest
+pytest
+```
+
+The tests build a tiny font from scratch, so they need no system fonts.
+
+---
+
 ## 📄 License
 
-This project is provided as-is for educational and personal use.
+MIT. See [LICENSE](LICENSE). Generated fonts are modified copies of the base font you choose, so that font's own licence still applies. Don't share fonts made from commercial ones such as Arial.
 
 ---
 
